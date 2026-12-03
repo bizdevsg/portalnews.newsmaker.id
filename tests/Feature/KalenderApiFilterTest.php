@@ -134,13 +134,38 @@ class KalenderApiFilterTest extends TestCase
         }
     }
 
-    public function test_filters_by_inclusive_date_range(): void
+    public function test_every_country_found_in_admin_form_and_data_can_be_filtered(): void
+    {
+        // Ejaan yang tersimpan (form admin dan data lama) => kode yang dipakai API.
+        $countries = [
+            'AUD' => 'AUD', 'CAD' => 'CAD', 'CHF' => 'CHF', 'CHN' => 'CHN', 'EUR' => 'EUR',
+            'GBP' => 'GBP', 'IDN' => 'IDN', 'JPN' => 'JPN', 'US' => 'USD', 'ALL' => 'ALL',
+        ];
+
+        foreach (array_keys($countries) as $stored) {
+            $this->seedEvent(['country' => $stored, 'figures' => "Stored $stored"]);
+        }
+
+        foreach ($countries as $stored => $code) {
+            $this->getJson(self::URL."?country=$code")
+                ->assertOk()
+                ->assertJsonCount(1, 'data')
+                ->assertJsonPath('data.0.figures', "Stored $stored")
+                ->assertJsonPath('data.0.country', $code);
+        }
+    }
+
+    public function test_date_range_parameters_are_not_a_filter(): void
     {
         $this->seedMixedEvents();
 
-        $this->assertSame(['USD Medium', 'EUR Low'], $this->figuresFor('?date_from=2026-03-25&date_to=2026-03-26'));
-        $this->assertSame(['JP High'], $this->figuresFor('?date_from=2026-03-27'));
-        $this->assertSame(['US High'], $this->figuresFor('?date_to=2026-03-24'));
+        // Tanggal hanya dipilih lewat periode; parameter ini diperlakukan seperti parameter tak dikenal.
+        $this->getJson(self::URL.'?date_from=2026-03-26&date_to=bukan-tanggal')
+            ->assertOk()
+            ->assertJsonCount(4, 'data')
+            ->assertJsonPath('meta.filters', ['impact' => null, 'country' => null]);
+
+        $this->assertCount(3, $this->getJson(self::URL.'/periode?date_from=2026-03-26')->json('data.this-week'));
     }
 
     public function test_filters_combine_with_period(): void
@@ -148,7 +173,7 @@ class KalenderApiFilterTest extends TestCase
         $this->seedMixedEvents();
 
         $this->assertSame(['US High'], $this->figuresFor('/this-week?impact=High'));
-        $this->assertSame([], $this->figuresFor('/this-week?date_from=2026-04-01'));
+        $this->assertSame([], $this->figuresFor('/today?country=JPN'));
     }
 
     public function test_periods_endpoint_applies_impact_and_country_to_every_period(): void
@@ -166,16 +191,6 @@ class KalenderApiFilterTest extends TestCase
         $this->assertSame([], $response->json('data.previous-week'));
     }
 
-    public function test_periods_endpoint_date_range_narrows_each_period(): void
-    {
-        $this->seedMixedEvents();
-
-        $response = $this->getJson(self::URL.'/periode?date_from=2026-03-25&date_to=2026-03-26')->assertOk();
-
-        $this->assertSame(['USD Medium', 'EUR Low'], array_column($response->json('data.this-week'), 'figures'));
-        $this->assertSame([], $response->json('data.next-week'));
-    }
-
     public function test_periods_endpoint_without_filters_reports_null_filters(): void
     {
         $this->seedMixedEvents();
@@ -183,9 +198,7 @@ class KalenderApiFilterTest extends TestCase
         $this->getJson(self::URL.'/periode')
             ->assertOk()
             ->assertJsonCount(3, 'data.this-week')
-            ->assertJsonPath('meta.filters', [
-                'impact' => null, 'country' => null, 'date_from' => null, 'date_to' => null,
-            ]);
+            ->assertJsonPath('meta.filters', ['impact' => null, 'country' => null]);
     }
 
     public function test_periods_endpoint_rejects_invalid_filters(): void
@@ -228,8 +241,6 @@ class KalenderApiFilterTest extends TestCase
             'unknown impact' => ['?impact=Extreme', 'impact'],
             'impact as array' => ['?impact[]=High', 'impact'],
             'country as array' => ['?country[]=US', 'country'],
-            'wrong date format' => ['?date_from=26-03-2026', 'date_from'],
-            'reversed range' => ['?date_from=2026-03-26&date_to=2026-03-20', 'date_to'],
             'per_page above max' => ['?per_page=101', 'per_page'],
             'per_page below min' => ['?per_page=0', 'per_page'],
         ];

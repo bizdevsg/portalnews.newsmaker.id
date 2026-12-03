@@ -46,7 +46,7 @@ class EconomicCalendarPayloadService
         'CA' => 'CAD',
         'CH' => 'CHF',
         'CN' => 'CHN',
-        'ID' => 'IDR',
+        'ID' => 'IDN',
         'NZ' => 'NZD',
     ];
 
@@ -95,7 +95,7 @@ class EconomicCalendarPayloadService
      * Reads go straight to the source of truth instead of a pre-built cache file, so the API
      * is always consistent with the latest admin-panel edit — no rebuild delay.
      *
-     * Optional filters: impact (list), country (list of codes), date_from, date_to.
+     * Optional filters: impact (list), country (list of codes).
      */
     public function fetchItems(?string $period, array $filters = []): array
     {
@@ -117,14 +117,6 @@ class EconomicCalendarPayloadService
                     $filters['country']
                 )
             ));
-        }
-
-        if (! empty($filters['date_from'])) {
-            $query->where('date', '>=', $filters['date_from']);
-        }
-
-        if (! empty($filters['date_to'])) {
-            $query->where('date', '<=', $filters['date_to']);
         }
 
         return $query->orderBy('date')->orderBy('id')

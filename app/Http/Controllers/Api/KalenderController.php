@@ -120,12 +120,6 @@ class KalenderController extends Controller
             ? ['per_page' => ['nullable', 'integer', 'between:1,'.self::MAX_PER_PAGE]]
             : [];
 
-        $dateToRules = ['nullable', 'date_format:Y-m-d'];
-
-        if ($request->filled('date_from')) {
-            $dateToRules[] = 'after_or_equal:date_from';
-        }
-
         return Validator::make($request->query(), [
             'impact' => ['nullable', 'bail', 'string', function (string $attribute, mixed $value, \Closure $fail): void {
                 $unknown = array_diff($this->parseImpacts($value), self::IMPACTS);
@@ -135,14 +129,10 @@ class KalenderController extends Controller
                 }
             }],
             'country' => ['nullable', 'string', 'max:200'],
-            'date_from' => ['nullable', 'date_format:Y-m-d'],
-            'date_to' => $dateToRules,
             ...$perPageRules,
         ], [
             'string' => 'Parameter :attribute harus berupa teks. Pisahkan beberapa nilai dengan koma.',
             'max' => 'Parameter :attribute maksimal :max karakter.',
-            'date_format' => 'Parameter :attribute harus berformat YYYY-MM-DD.',
-            'after_or_equal' => 'Parameter date_to tidak boleh sebelum date_from.',
             'integer' => 'Parameter :attribute harus berupa angka bulat.',
             'between' => 'Parameter :attribute harus antara :min dan :max.',
         ]);
@@ -159,8 +149,6 @@ class KalenderController extends Controller
         return [
             'impact' => $impacts ?: null,
             'country' => $countries ?: null,
-            'date_from' => ($input['date_from'] ?? null) ?: null,
-            'date_to' => ($input['date_to'] ?? null) ?: null,
         ];
     }
 
